@@ -148,6 +148,10 @@ jobs:
             std::cout << "  All tests passed!" << std::endl;
             std::cout << "========================================" << std::endl;
 
+            std::cout << std::endl;
+            std::cout << "Press any key to exit..." << std::endl;
+            std::cin.get();
+
             return 0;
         }
         "@ | Out-File -FilePath oint-demo\src\main.cpp
