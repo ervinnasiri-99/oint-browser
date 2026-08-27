@@ -1,0 +1,148 @@
+name: Build Oint Browser (Portable)
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Download latest Thorium release
+      run: |
+        # Download Thorium portable
+        $url = "https://github.com/nicedoc/chromium/releases/latest/download/thorium portable.zip"
+        $output = "thorium.zip"
+
+        Write-Host "Downloading Thorium..."
+        Invoke-WebRequest -Uri $url -OutFile $output -UseBasicParsing
+
+        # Extract
+        Write-Host "Extracting..."
+        Expand-Archive -Path $output -DestinationPath "thorium" -Force
+
+    - name: Create Oint Browser structure
+      run: |
+        # Create Oint Browser directory
+        mkdir -p oint-browser
+
+        # Copy Thorium files
+        Copy-Item -Recurse -Force "thorium\*" "oint-browser\"
+
+        # Copy our customization files
+        Copy-Item -Recurse -Force "src\chrome\browser\oint\*" "oint-browser\chrome\browser\oint\"
+
+        # Create version info
+        @"
+        Oint Browser v1.0.0
+        Based on Thorium
+        Build Date: $(Get-Date)
+        Commit: ${{ github.sha }}
+        "@ | Out-File -FilePath "oint-browser\VERSION.txt"
+
+    - name: Create launcher
+      run: |
+        # Create Windows batch launcher
+        @"
+        @echo off
+        title Oint Browser
+        echo Starting Oint Browser...
+        echo.
+        start "" "chrome.exe" --user-data-dir=./user-data --no-first-run
+        "@ | Out-File -FilePath "oint-browser\launch.bat"
+
+        # Create PowerShell launcher
+        @"
+        Write-Host "Oint Browser v1.0.0" -ForegroundColor Cyan
+        Write-Host "Based on Thorium" -ForegroundColor Gray
+        Write-Host ""
+        Write-Host "Starting browser..." -ForegroundColor Green
+        Start-Process "chrome.exe" -ArgumentList "--user-data-dir=./user-data --no-first-run"
+        "@ | Out-File -FilePath "oint-browser\launch.ps1"
+
+    - name: Create README
+      run: |
+        @"
+        # Oint Browser v1.0.0
+
+        ## Quick Start
+        1. Double-click `launch.bat` or `launch.ps1`
+        2. Browser will start with a clean profile
+        3. Your data will be saved in `user-data/` folder
+
+        ## Features
+        - Vertical tab system
+        - Workspace management
+        - Command palette
+        - Split view
+        - Privacy controls
+        - Customization engine
+
+        ## Build Info
+        - Build Date: $(Get-Date)
+        - Based on Thorium
+        - Platform: Windows x64
+
+        ## Support
+        - GitHub: https://github.com/ervinnasiri-99/oint-browser
+        - Issues: https://github.com/ervinnasiri-99/oint-browser/issues
+
+        ## License
+        See LICENSE file for details.
+        "@ | Out-File -FilePath "oint-browser\README.md"
+
+    - name: Create portable zip
+      run: |
+        # Create zip file
+        Compress-Archive -Path "oint-browser\*" -DestinationPath "Oint-Browser-Portable.zip"
+
+        # Show file size
+        $size = (Get-Item "Oint-Browser-Portable.zip").Length / 1MB
+        Write-Host "Created: Oint-Browser-Portable.zip ($([math]::Round($size, 2)) MB)"
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: Oint-Browser-Portable
+        path: Oint-Browser-Portable.zip
+        retention-days: 30
+
+    - name: Create release
+      if: github.ref == 'refs/heads/main'
+      uses: softprops/action-gh-release@v1
+      with:
+        files: Oint-Browser-Portable.zip
+        tag_name: v1.0.0-portable
+        name: Oint Browser v1.0.0 (Portable)
+        body: |
+          Oint Browser v1.0.0 Portable Build
+
+          ## Quick Start
+          1. Download `Oint-Browser-Portable.zip`
+          2. Extract to any folder
+          3. Run `launch.bat` or `launch.ps1`
+
+          ## Features
+          - Vertical tab system
+          - Workspace management
+          - Command palette
+          - Split view
+          - Privacy controls
+          - Customization engine
+
+          ## Based on
+          - Thorium Browser
+          - Chromium Engine
+
+          ## Support
+          https://github.com/ervinnasiri-99/oint-browser
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
