@@ -53,89 +53,93 @@ jobs:
         }
 
         # Create version info
-        @"
-        Oint Browser v1.0.0
-        Based on Thorium M152
-        Build Date: $(Get-Date)
-        Commit: ${{ github.sha }}
-        "@ | Out-File -FilePath "oint-browser\VERSION.txt"
+        $versionText = @"
+Oint Browser v1.0.0
+Based on Thorium M152
+Build Date: $(Get-Date)
+Commit: ${{ github.sha }}
+"@
+        $versionText | Out-File -FilePath "oint-browser\VERSION.txt"
 
     - name: Create launcher
       run: |
         # Create Windows batch launcher
-        @"
-        @echo off
-        title Oint Browser
-        echo Starting Oint Browser...
-        echo.
-        echo Based on Thorium M152
-        echo.
+        $batContent = @"
+@echo off
+title Oint Browser
+echo Starting Oint Browser...
+echo.
+echo Based on Thorium M152
+echo.
 
-        REM Find chrome.exe
-        set CHROME_PATH=
-        for /r "%~dp0" %%i in (chrome.exe) do (
-            if exist "%%i" (
-                set CHROME_PATH=%%i
-                goto :found
-            )
-        )
+REM Find chrome.exe
+set CHROME_PATH=
+for /r "%~dp0" %%i in (chrome.exe) do (
+    if exist "%%i" (
+        set CHROME_PATH=%%i
+        goto :found
+    )
+)
 
-        echo ERROR: chrome.exe not found!
-        pause
-        exit /b 1
+echo ERROR: chrome.exe not found!
+pause
+exit /b 1
 
-        :found
-        echo Found: %CHROME_PATH%
-        echo Starting...
-        start "" "%CHROME_PATH%" --user-data-dir="%~dp0user-data" --no-first-run
-        "@ | Out-File -FilePath "oint-browser\launch.bat" -Encoding ASCII
+:found
+echo Found: %CHROME_PATH%
+echo Starting...
+start "" "%CHROME_PATH%" --user-data-dir="%~dp0user-data" --no-first-run
+"@
+        $batContent | Out-File -FilePath "oint-browser\launch.bat" -Encoding ASCII
 
         # Create PowerShell launcher
-        @"
-        Write-Host "Oint Browser v1.0.0" -ForegroundColor Cyan
-        Write-Host "Based on Thorium M152" -ForegroundColor Gray
-        Write-Host ""
-        Write-Host "Starting browser..." -ForegroundColor Green
+        $psContent = @"
+Write-Host "Oint Browser v1.0.0" -ForegroundColor Cyan
+Write-Host "Based on Thorium M152" -ForegroundColor Gray
+Write-Host ""
+Write-Host "Starting browser..." -ForegroundColor Green
 
-        `$chromePath = Get-ChildItem -Path `$PSScriptRoot -Recurse -Filter "chrome.exe" | Select-Object -First 1 -ExpandProperty FullName
-        if (`$chromePath) {
-            Write-Host "Found Chrome at: `$chromePath" -ForegroundColor Green
-            Start-Process `$chromePath -ArgumentList "--user-data-dir=`$PSScriptRoot\user-data --no-first-run"
-        } else {
-            Write-Host "ERROR: chrome.exe not found!" -ForegroundColor Red
-        }
-        "@ | Out-File -FilePath "oint-browser\launch.ps1" -Encoding UTF8
+`$chromePath = Get-ChildItem -Path `$PSScriptRoot -Recurse -Filter "chrome.exe" | Select-Object -First 1 -ExpandProperty FullName
+if (`$chromePath) {
+    Write-Host "Found Chrome at: `$chromePath" -ForegroundColor Green
+    Start-Process `$chromePath -ArgumentList "--user-data-dir=`$PSScriptRoot\user-data --no-first-run"
+} else {
+    Write-Host "ERROR: chrome.exe not found!" -ForegroundColor Red
+}
+"@
+        $psContent | Out-File -FilePath "oint-browser\launch.ps1" -Encoding UTF8
 
     - name: Create README
       run: |
-        @"
-        # Oint Browser v1.0.0
+        $readmeContent = @"
+# Oint Browser v1.0.0
 
-        ## Quick Start
-        1. Double-click `launch.bat` or `launch.ps1`
-        2. Browser will start with a clean profile
-        3. Your data will be saved in `user-data/` folder
+## Quick Start
+1. Double-click launch.bat or launch.ps1
+2. Browser will start with a clean profile
+3. Your data will be saved in user-data/ folder
 
-        ## Features
-        - Vertical tab system
-        - Workspace management
-        - Command palette
-        - Split view
-        - Privacy controls
-        - Customization engine
+## Features
+- Vertical tab system
+- Workspace management
+- Command palette
+- Split view
+- Privacy controls
+- Customization engine
 
-        ## Build Info
-        - Build Date: $(Get-Date)
-        - Based on Thorium
-        - Platform: Windows x64
+## Build Info
+- Build Date: $(Get-Date)
+- Based on Thorium
+- Platform: Windows x64
 
-        ## Support
-        - GitHub: https://github.com/ervinnasiri-99/oint-browser
-        - Issues: https://github.com/ervinnasiri-99/oint-browser/issues
+## Support
+- GitHub: https://github.com/ervinnasiri-99/oint-browser
+- Issues: https://github.com/ervinnasiri-99/oint-browser/issues
 
-        ## License
-        See LICENSE file for details.
-        "@ | Out-File -FilePath "oint-browser\README.md"
+## License
+See LICENSE file for details.
+"@
+        $readmeContent | Out-File -FilePath "oint-browser\README.md"
 
     - name: Create portable zip
       run: |
