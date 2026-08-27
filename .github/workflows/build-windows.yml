@@ -1,0 +1,185 @@
+name: Build Oint Browser for Windows
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:  # Allow manual trigger
+
+env:
+  CR_DIR: C:\chromium\src
+  DEPOT_TOOLS_UPDATE: 0
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 360  # 6 hours max
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Free up disk space
+      run: |
+        # Remove unnecessary tools to free space
+        Remove-Item -Recurse -Force "C:\Program Files\dotnet" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files\Microsoft SQL Server" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio\2022\Enterprise" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio\2022\BuildTools" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files (x86)\Microsoft Visual Studio" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Program Files\Microsoft Visual Studio\2022" -ErrorAction SilentlyContinue
+
+        # Clean up other large directories
+        Remove-Item -Recurse -Force "C:\Android" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\Boost" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\go" -ErrorAction SilentlyContinue
+        Remove-Item -Recurse -Force "C:\MinGW" -ErrorAction SilentlyContinue
+
+        # Show available space
+        Get-PSDrive C | Select-Object Used,Free
+
+    - name: Install Visual Studio Build Tools
+      run: |
+        # Install VS Build Tools with C++ workload
+        choco install visualstudio2022buildtools --package-parameters "--add Microsoft.VisualStudio.Workload.VCTools --includeRecommended --quiet --wait" -y
+
+    - name: Setup depot_tools
+      run: |
+        # Clone depot_tools
+        git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git C:\depot_tools
+
+        # Add to PATH
+        echo "C:\depot_tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+        echo "C:\depot_tools\win_toolchain\vs_files\17.9.34902.65" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+        # Set environment variables
+        echo "DEPOT_TOOLS_UPDATE=0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        echo "DEPOT_TOOLS_METRICS=0" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+    - name: Fetch Chromium source
+      run: |
+        # Create chromium directory
+        mkdir -p C:\chromium
+        cd C:\chromium
+
+        # Fetch Chromium source (this takes a while)
+        fetch --nohooks chromium
+
+        # Checkout main branch
+        cd src
+        git checkout main
+
+        # Run hooks
+        gclient runhooks
+
+    - name: Apply Thorium patches
+      run: |
+        cd C:\chromium\src
+
+        # Copy Thorium files
+        $ thoriumDir = "${{ github.workspace }}"
+
+        # Copy core files
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\oint" ".\chrome\browser\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\workspaces" ".\chrome\browser\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\sessions" ".\chrome\browser\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\notes" ".\chrome\browser\"
+
+        # Copy UI views
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\design_system" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\identity" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\tabs\vertical_tab_strip" ".\chrome\browser\ui\views\tabs\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\sidebar" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\command_palette" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\split_view" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\privacy_center" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\customization" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\animations" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\accessibility" ".\chrome\browser\ui\views\"
+        Copy-Item -Recurse -Force "$thoriumDir\src\chrome\browser\ui\views\tests" ".\chrome\browser\ui\views\"
+
+        # Copy build configuration
+        Copy-Item -Force "$thoriumDir\win_args.gn" ".\build\oin t\args.gn"
+
+    - name: Configure build
+      run: |
+        cd C:\chromium\src
+
+        # Create output directory
+        mkdir -p out\Oint
+
+        # Generate build files
+        gn gen out\Oint --args="target_os=\"win\" target_cpu=\"x64\" is_official_build=true is_debug=false enable_nacl=false proprietary_codecs=true ffmpeg_branding=\"Chrome\" use_vaapi=true enable_hevc_parser_and_hw_decoder=true"
+
+    - name: Build Oint Browser
+      run: |
+        cd C:\chromium\src
+
+        # Build Chrome browser
+        autoninja -C out\Oint chrome -j8
+
+        # Build additional components
+        autoninja -C out\Oint chrome_renderer -j8
+        autoninja -C out\Oint chrome_gpu -j8
+
+    - name: Create build summary
+      run: |
+        cd C:\chromium\src\out\Oint
+
+        # Create build summary
+        @"
+        Oint Browser Build Summary
+        Build Date: $(Get-Date)
+        Target: Windows x64
+        Build Type: Official Release
+        Runner: GitHub Actions
+
+        Build Output:
+        - chrome.exe (Main browser executable)
+        - chrome.dll (Browser library)
+        - chrome_100_percent.pak (Resources)
+        - v8_context_snapshot.bin (V8 snapshot)
+
+        To run: chrome.exe
+        "@ | Out-File -FilePath BUILD_SUMMARY.txt
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: oint-browser-windows-x64
+        path: C:\chromium\src\out\Oint\*
+        retention-days: 30
+
+    - name: Create release
+      if: github.ref == 'refs/heads/main'
+      uses: softprops/action-gh-release@v1
+      with:
+        files: C:\chromium\src\out\Oint\*
+        tag_name: v1.0.0-windows-x64
+        name: Oint Browser v1.0.0 (Windows x64)
+        body: |
+          Oint Browser v1.0.0 for Windows x64
+
+          Build Information:
+          - Build Date: ${{ github.event.head_commit.timestamp }}
+          - Commit: ${{ github.sha }}
+          - Branch: ${{ github.ref_name }}
+
+          Features:
+          - Vertical tab system
+          - Workspace management
+          - Command palette
+          - Split view
+          - Privacy controls
+          - Customization engine
+
+          Installation:
+          1. Download the zip file
+          2. Extract to a folder
+          3. Run chrome.exe
+        draft: false
+        prerelease: false
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

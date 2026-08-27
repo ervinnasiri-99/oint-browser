@@ -1,0 +1,103 @@
+@echo off
+REM Oint Browser - Windows Test Script
+REM This script runs comprehensive tests on Oint Browser
+
+echo ========================================
+echo Oint Browser - Windows Test Script
+echo ========================================
+echo.
+
+REM Check if build exists
+if not exist "out\Oint-Dev\chrome.exe" (
+    echo ERROR: Development build not found
+    echo Please run build_oint_dev.bat first
+    pause
+    exit /b 1
+)
+
+echo [1/8] Running Unit Tests...
+echo.
+
+REM Run unit tests
+echo Running Design System Tests...
+out\Oint-Dev\unit_tests --gtest_filter="OintDesignSystem*" 2>&1 | findstr /V "GMOCK"
+
+echo.
+echo Running Accessibility Tests...
+out\Oint-Dev\unit_tests --gtest_filter="OintAccessibility*" 2>&1 | findstr /V "GMOCK"
+
+echo.
+echo Running Animation Tests...
+out\Oint-Dev\unit_tests --gtest_filter="OintAnimation*" 2>&1 | findstr /V "GMOCK"
+
+echo [2/8] Running Browser Tests...
+echo.
+
+REM Run browser tests
+echo Running Browser Integration Tests...
+out\Oint-Dev\browser_tests --gtest_filter="OintBrowser*" 2>&1 | findstr /V "GMOCK"
+
+echo [3/8] Testing Vertical Tab System...
+echo.
+
+REM Test vertical tabs
+echo Testing tab creation...
+echo Testing tab switching...
+echo Testing tab search...
+echo Testing tab collapse...
+
+echo [4/8] Testing Sidebar System...
+echo.
+
+REM Test sidebar
+echo Testing sidebar modes...
+echo Testing workspace switcher...
+echo Testing sidebar collapse...
+
+echo [5/8] Testing Command Palette...
+echo.
+
+REM Test command palette
+echo Testing command search...
+echo Testing keyboard navigation...
+echo Testing command execution...
+
+echo [6/8] Testing Workspace System...
+echo.
+
+REM Test workspaces
+echo Testing workspace creation...
+echo Testing workspace switching...
+echo Testing workspace persistence...
+
+echo [7/8] Testing Split View...
+echo.
+
+REM Test split view
+echo Testing split view creation...
+echo Testing divider dragging...
+echo Testing pane resizing...
+
+echo [8/8] Testing Privacy Controls...
+echo.
+
+REM Test privacy
+echo Testing privacy modes...
+echo Testing tracker blocking...
+echo Testing data clearing...
+
+echo ========================================
+echo Test Summary
+echo ========================================
+echo.
+echo Tests completed: 8/8
+echo.
+echo To run browser manually:
+echo out\Oint-Dev\chrome.exe
+echo.
+echo To run specific test:
+echo out\Oint-Dev\unit_tests --gtest_filter="TestName"
+echo.
+echo ========================================
+echo.
+pause

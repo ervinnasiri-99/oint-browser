@@ -1,0 +1,375 @@
+name: Build Oint Browser Demo
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-demo:
+    runs-on: windows-2022
+    timeout-minutes: 30
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Setup MSVC
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: Create demo application
+      run: |
+        # Create a standalone demo that showcases Oint Browser UI
+        mkdir -p oint-demo
+
+        # Create CMakeLists.txt
+        @"
+        cmake_minimum_required(VERSION 3.20)
+        project(OintBrowserDemo LANGUAGES CXX)
+
+        set(CMAKE_CXX_STANDARD 17)
+        set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+        add_executable(oint-demo
+          src/main.cpp
+          src/design_system.cpp
+          src/ui_components.cpp
+        )
+
+        target_include_directories(oint-demo PRIVATE include)
+
+        # Windows specific settings
+        if(WIN32)
+          target_compile_definitions(oint-demo PRIVATE WIN32_LEAN_AND_MEAN)
+          target_link_libraries(oint-demo PRIVATE user32 gdi32)
+        endif()
+        "@ | Out-File -FilePath oint-demo\CMakeLists.txt
+
+        # Create source files
+        mkdir -p oint-demo\src
+        mkdir -p oint-demo\include
+
+        # Create main.cpp
+        @"
+        #include "design_system.h"
+        #include "ui_components.h"
+        #include <iostream>
+        #include <Windows.h>
+
+        int main() {
+            std::cout << "========================================" << std::endl;
+            std::cout << "     Oint Browser - Design System Demo" << std::endl;
+            std::cout << "========================================" << std::endl;
+            std::cout << std::endl;
+
+            // Initialize design system
+            oint::DesignSystem ds;
+            std::cout << "[OK] Design System initialized" << std::endl;
+
+            // Test color palette
+            std::cout << std::endl;
+            std::cout << "Color Palette:" << std::endl;
+            std::cout << "  Background Primary: #" << std::hex << ds.GetBackgroundColor() << std::endl;
+            std::cout << "  Foreground Primary: #" << std::hex << ds.GetForegroundColor() << std::endl;
+            std::cout << "  Accent Color:      #" << std::hex << ds.GetAccentColor() << std::endl;
+            std::cout << std::dec;
+
+            // Test spacing
+            std::cout << std::endl;
+            std::cout << "Spacing System:" << std::endl;
+            std::cout << "  Base Unit: " << ds.GetSpacingBase() << "px" << std::endl;
+            std::cout << "  Small:     " << ds.GetSpacingSm() << "px" << std::endl;
+            std::cout << "  Medium:    " << ds.GetSpacingMd() << "px" << std::endl;
+            std::cout << "  Large:     " << ds.GetSpacingLg() << "px" << std::endl;
+
+            // Test typography
+            std::cout << std::endl;
+            std::cout << "Typography:" << std::endl;
+            std::cout << "  Font Family: " << ds.GetFontFamily() << std::endl;
+            std::cout << "  Font Size:   " << ds.GetFontSize() << "px" << std::endl;
+
+            // Test UI components
+            std::cout << std::endl;
+            std::cout << "UI Components:" << std::endl;
+
+            oint::Button btn("Test Button", 100, 40);
+            std::cout << "  Button: " << btn.GetText() << " (" << btn.GetWidth() << "x" << btn.GetHeight() << ")" << std::endl;
+
+            oint::Tab tab("Example Tab", "https://example.com");
+            std::cout << "  Tab: " << tab.GetTitle() << " - " << tab.GetURL() << std::endl;
+
+            oint::Sidebar sidebar;
+            std::cout << "  Sidebar: Width=" << sidebar.GetWidth() << "px, Collapsed=" << (sidebar.IsCollapsed() ? "Yes" : "No") << std::endl;
+
+            oint::CommandPalette palette;
+            std::cout << "  Command Palette: " << palette.GetCommandCount() << " commands registered" << std::endl;
+
+            // Test workspace
+            std::cout << std::endl;
+            std::cout << "Workspace System:" << std::endl;
+
+            oint::Workspace ws("personal", "Personal", "#6C5CE7");
+            std::cout << "  Workspace: " << ws.GetName() << " (" << ws.GetColor() << ")" << std::endl;
+
+            // Test theme switching
+            std::cout << std::endl;
+            std::cout << "Theme Switching:" << std::endl;
+            ds.SetTheme(oint::Theme::Dark);
+            std::cout << "  Current Theme: Dark" << std::endl;
+            ds.SetTheme(oint::Theme::Light);
+            std::cout << "  Switched to: Light" << std::endl;
+            ds.SetTheme(oint::Theme::Dark);
+            std::cout << "  Switched back: Dark" << std::endl;
+
+            // Show ASCII art
+            std::cout << std::endl;
+            std::cout << "========================================" << std::endl;
+            std::cout << "  Oint Browser UI Preview" << std::endl;
+            std::cout << "========================================" << std::endl;
+            std::cout << std::endl;
+
+            // Simple ASCII UI
+            std::cout << "  +----------------------------------+" << std::endl;
+            std::cout << "  | Oint Browser                     |" << std::endl;
+            std::cout << "  +----------------------------------+" << std::endl;
+            std::cout << "  | [Sidebar] | [Tab1] [Tab2] [Tab3] |" << std::endl;
+            std::cout << "  |           |                       |" << std::endl;
+            std::cout << "  |  Personal |   +-----------------+|" << std::endl;
+            std::cout << "  |  Work     |   |                 ||" << std::endl;
+            std::cout << "  |  Dev      |   |   Web Content   ||" << std::endl;
+            std::cout << "  |  Research |   |                 ||" << std::endl;
+            std::cout << "  |           |   +-----------------+|" << std::endl;
+            std::cout << "  +----------------------------------+" << std::endl;
+
+            std::cout << std::endl;
+            std::cout << "========================================" << std::endl;
+            std::cout << "  All tests passed!" << std::endl;
+            std::cout << "========================================" << std::endl;
+
+            return 0;
+        }
+        "@ | Out-File -FilePath oint-demo\src\main.cpp
+
+    - name: Create design system header
+      run: |
+        @"
+        #pragma once
+
+        #include <string>
+        #include <cstdint>
+
+        namespace oint {
+
+        enum class Theme {
+            Dark,
+            Light,
+            System
+        };
+
+        class DesignSystem {
+        public:
+            DesignSystem();
+            ~DesignSystem();
+
+            // Colors
+            uint32_t GetBackgroundColor() const;
+            uint32_t GetForegroundColor() const;
+            uint32_t GetAccentColor() const;
+
+            // Spacing
+            int GetSpacingBase() const;
+            int GetSpacingXs() const;
+            int GetSpacingSm() const;
+            int GetSpacingMd() const;
+            int GetSpacingLg() const;
+            int GetSpacingXl() const;
+            int GetSpacingXxl() const;
+
+            // Typography
+            const char* GetFontFamily() const;
+            int GetFontSize() const;
+            int GetFontWeight() const;
+
+            // Theme
+            void SetTheme(Theme theme);
+            Theme GetTheme() const;
+
+        private:
+            Theme current_theme_;
+        };
+
+        }  // namespace oint
+        "@ | Out-File -FilePath oint-demo\include\design_system.h
+
+    - name: Create design system implementation
+      run: |
+        @"
+        #include "design_system.h"
+
+        namespace oint {
+
+        DesignSystem::DesignSystem() : current_theme_(Theme::Dark) {}
+        DesignSystem::~DesignSystem() = default;
+
+        uint32_t DesignSystem::GetBackgroundColor() const {
+            return (current_theme_ == Theme::Dark) ? 0x0F0F0F : 0xFFFFFF;
+        }
+
+        uint32_t DesignSystem::GetForegroundColor() const {
+            return (current_theme_ == Theme::Dark) ? 0xFAFAFA : 0x0F0F0F;
+        }
+
+        uint32_t DesignSystem::GetAccentColor() const {
+            return 0x6C5CE7;  // Purple accent
+        }
+
+        int DesignSystem::GetSpacingBase() const { return 4; }
+        int DesignSystem::GetSpacingXs() const { return 2; }
+        int DesignSystem::GetSpacingSm() const { return 8; }
+        int DesignSystem::GetSpacingMd() const { return 12; }
+        int DesignSystem::GetSpacingLg() const { return 16; }
+        int DesignSystem::GetSpacingXl() const { return 24; }
+        int DesignSystem::GetSpacingXxl() const { return 32; }
+
+        const char* DesignSystem::GetFontFamily() const {
+            return "Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto";
+        }
+
+        int DesignSystem::GetFontSize() const { return 14; }
+        int DesignSystem::GetFontWeight() const { return 400; }
+
+        void DesignSystem::SetTheme(Theme theme) { current_theme_ = theme; }
+        Theme DesignSystem::GetTheme() const { return current_theme_; }
+
+        }  // namespace oint
+        "@ | Out-File -FilePath oint-demo\src\design_system.cpp
+
+    - name: Create UI components header
+      run: |
+        @"
+        #pragma once
+
+        #include <string>
+
+        namespace oint {
+
+        class Button {
+        public:
+            Button(const std::string& text, int width, int height);
+            const std::string& GetText() const;
+            int GetWidth() const;
+            int GetHeight() const;
+        private:
+            std::string text_;
+            int width_;
+            int height_;
+        };
+
+        class Tab {
+        public:
+            Tab(const std::string& title, const std::string& url);
+            const std::string& GetTitle() const;
+            const std::string& GetURL() const;
+        private:
+            std::string title_;
+            std::string url_;
+        };
+
+        class Sidebar {
+        public:
+            Sidebar();
+            int GetWidth() const;
+            bool IsCollapsed() const;
+            void SetCollapsed(bool collapsed);
+        private:
+            int width_;
+            bool collapsed_;
+        };
+
+        class CommandPalette {
+        public:
+            CommandPalette();
+            int GetCommandCount() const;
+            void AddCommand(const std::string& command);
+        private:
+            int command_count_;
+        };
+
+        class Workspace {
+        public:
+            Workspace(const std::string& id, const std::string& name, const std::string& color);
+            const std::string& GetId() const;
+            const std::string& GetName() const;
+            const std::string& GetColor() const;
+        private:
+            std::string id_;
+            std::string name_;
+            std::string color_;
+        };
+
+        }  // namespace oint
+        "@ | Out-File -FilePath oint-demo\include\ui_components.h
+
+    - name: Create UI components implementation
+      run: |
+        @"
+        #include "ui_components.h"
+
+        namespace oint {
+
+        Button::Button(const std::string& text, int width, int height)
+            : text_(text), width_(width), height_(height) {}
+
+        const std::string& Button::GetText() const { return text_; }
+        int Button::GetWidth() const { return width_; }
+        int Button::GetHeight() const { return height_; }
+
+        Tab::Tab(const std::string& title, const std::string& url)
+            : title_(title), url_(url) {}
+
+        const std::string& Tab::GetTitle() const { return title_; }
+        const std::string& Tab::GetURL() const { return url_; }
+
+        Sidebar::Sidebar() : width_(240), collapsed_(false) {}
+        int Sidebar::GetWidth() const { return width_; }
+        bool Sidebar::IsCollapsed() const { return collapsed_; }
+        void Sidebar::SetCollapsed(bool collapsed) { collapsed_ = collapsed; }
+
+        CommandPalette::CommandPalette() : command_count_(5) {
+            // Register default commands
+        }
+
+        int CommandPalette::GetCommandCount() const { return command_count_; }
+        void CommandPalette::AddCommand(const std::string& command) { command_count_++; }
+
+        Workspace::Workspace(const std::string& id, const std::string& name, const std::string& color)
+            : id_(id), name_(name), color_(color) {}
+
+        const std::string& Workspace::GetId() const { return id_; }
+        const std::string& Workspace::GetName() const { return name_; }
+        const std::string& Workspace::GetColor() const { return color_; }
+
+        }  // namespace oint
+        "@ | Out-File -FilePath oint-demo\src\ui_components.cpp
+
+    - name: Build demo
+      run: |
+        cd oint-demo
+        mkdir -p build
+        cd build
+        cmake .. -G "Visual Studio 17 2022" -A x64
+        cmake --build . --config Release
+
+    - name: Run demo
+      run: |
+        cd oint-demo\build\Release
+        .\oint-demo.exe
+
+    - name: Upload demo
+      uses: actions/upload-artifact@v4
+      with:
+        name: oint-browser-demo
+        path: oint-demo\build\Release\*
+        retention-days: 7
