@@ -14,34 +14,48 @@ jobs:
     - name: Checkout repository
       uses: actions/checkout@v4
 
-    - name: Download latest Thorium release
+    - name: Download Thorium Browser
       run: |
-        # Download Thorium portable
-        $url = "https://github.com/nicedoc/chromium/releases/latest/download/thorium portable.zip"
+        # Download Thorium SSE3 portable (Windows x64)
+        $url = "https://github.com/gz83/thorium/releases/download/M152.0.7977.55/Thorium_SSE3_152.0.7977.55.zip"
         $output = "thorium.zip"
 
-        Write-Host "Downloading Thorium..."
+        Write-Host "Downloading Thorium SSE3 (~350MB)..."
         Invoke-WebRequest -Uri $url -OutFile $output -UseBasicParsing
 
-        # Extract
         Write-Host "Extracting..."
         Expand-Archive -Path $output -DestinationPath "thorium" -Force
 
+        # Find chrome.exe in extracted files
+        $chromePath = Get-ChildItem -Path "thorium" -Recurse -Filter "chrome.exe" | Select-Object -First 1 -ExpandProperty FullName
+        if ($chromePath) {
+            Write-Host "Found Chrome at: $chromePath"
+            $chromeDir = Split-Path $chromePath
+            Write-Host "Chrome directory: $chromeDir"
+        }
+
     - name: Create Oint Browser structure
       run: |
+        # Find Thorium directory
+        $thoriumDir = Get-ChildItem -Path "thorium" -Directory | Select-Object -First 1 -ExpandProperty FullName
+        Write-Host "Thorium directory: $thoriumDir"
+
         # Create Oint Browser directory
-        mkdir -p oint-browser
+        New-Item -ItemType Directory -Force -Path "oint-browser"
 
         # Copy Thorium files
-        Copy-Item -Recurse -Force "thorium\*" "oint-browser\"
+        Copy-Item -Recurse -Force "$thoriumDir\*" "oint-browser\"
 
         # Copy our customization files
-        Copy-Item -Recurse -Force "src\chrome\browser\oint\*" "oint-browser\chrome\browser\oint\"
+        if (Test-Path "src\chrome\browser\oint") {
+            New-Item -ItemType Directory -Force -Path "oint-browser\chrome\browser\oint"
+            Copy-Item -Recurse -Force "src\chrome\browser\oint\*" "oint-browser\chrome\browser\oint\"
+        }
 
         # Create version info
         @"
         Oint Browser v1.0.0
-        Based on Thorium
+        Based on Thorium M152
         Build Date: $(Get-Date)
         Commit: ${{ github.sha }}
         "@ | Out-File -FilePath "oint-browser\VERSION.txt"
@@ -54,17 +68,43 @@ jobs:
         title Oint Browser
         echo Starting Oint Browser...
         echo.
-        start "" "chrome.exe" --user-data-dir=./user-data --no-first-run
-        "@ | Out-File -FilePath "oint-browser\launch.bat"
+        echo Based on Thorium M152
+        echo.
+
+        REM Find chrome.exe
+        set CHROME_PATH=
+        for /r "%~dp0" %%i in (chrome.exe) do (
+            if exist "%%i" (
+                set CHROME_PATH=%%i
+                goto :found
+            )
+        )
+
+        echo ERROR: chrome.exe not found!
+        pause
+        exit /b 1
+
+        :found
+        echo Found: %CHROME_PATH%
+        echo Starting...
+        start "" "%CHROME_PATH%" --user-data-dir="%~dp0user-data" --no-first-run
+        "@ | Out-File -FilePath "oint-browser\launch.bat" -Encoding ASCII
 
         # Create PowerShell launcher
         @"
         Write-Host "Oint Browser v1.0.0" -ForegroundColor Cyan
-        Write-Host "Based on Thorium" -ForegroundColor Gray
+        Write-Host "Based on Thorium M152" -ForegroundColor Gray
         Write-Host ""
         Write-Host "Starting browser..." -ForegroundColor Green
-        Start-Process "chrome.exe" -ArgumentList "--user-data-dir=./user-data --no-first-run"
-        "@ | Out-File -FilePath "oint-browser\launch.ps1"
+
+        `$chromePath = Get-ChildItem -Path `$PSScriptRoot -Recurse -Filter "chrome.exe" | Select-Object -First 1 -ExpandProperty FullName
+        if (`$chromePath) {
+            Write-Host "Found Chrome at: `$chromePath" -ForegroundColor Green
+            Start-Process `$chromePath -ArgumentList "--user-data-dir=`$PSScriptRoot\user-data --no-first-run"
+        } else {
+            Write-Host "ERROR: chrome.exe not found!" -ForegroundColor Red
+        }
+        "@ | Out-File -FilePath "oint-browser\launch.ps1" -Encoding UTF8
 
     - name: Create README
       run: |
